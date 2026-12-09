@@ -1,0 +1,4 @@
+# Replace with your own domain (an A record must point to this server).
+api.yourrestaurant.com {
+	reverse_proxy api:4000
+}

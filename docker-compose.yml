@@ -1,0 +1,51 @@
+# Run the whole backend (API + MySQL + automatic HTTPS) on one server:
+#   cp backend/.env.example .env   (edit it)   then   docker compose up -d --build
+#   docker compose exec api npm run setup      (first time only: creates tables + sample data)
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: --default-time-zone=+05:30 --character-set-server=utf8mb4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-restaurant}
+      MYSQL_USER: ${DB_USER:-restaurant}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: Asia/Kolkata
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET}
+      DB_HOST: db
+      DB_USER: ${DB_USER:-restaurant}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-restaurant}
+      DB_TZ: "+05:30"
+      TZ: Asia/Kolkata
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    depends_on: [api]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+
+volumes:
+  dbdata:
+  caddydata:
+  caddyconfig:
